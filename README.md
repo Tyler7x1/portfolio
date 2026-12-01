@@ -6,10 +6,9 @@ My personal portfolio: independent research, projects and an interactive demo, b
 
 ## What's on the site
 
-- **Home:** introduction, cv download and featured work
+- **Home:** introduction, CV download, featured work and the interactive sales dashboard demo
 - **About:** education and skills
 - **Projects:** independent research, a team capstone project and a Python analytics project
-- **Demos:** an interactive sales dashboard built on synthetic data
 - **Blog:** written articles
 
 ### Featured work
@@ -42,7 +41,7 @@ Other scripts: `npm run build`, `npm run start` and `npm run lint`.
 ## Project structure
 
 ```
-app/            Pages: home, about, projects, demos, blog, plus SEO files
+app/            Pages: home, about, projects, blog, plus SEO files
 components/     Navbar, footer, theme toggle, dashboard, article components
 content/        Articles written in MDX
 lib/            Article helpers, dashboard data generator, site settings

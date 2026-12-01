@@ -1,5 +1,5 @@
 import Link from "next/link";
-import DashboardPreview from "@/components/DashboardPreview";
+import SalesDashboard from "@/components/SalesDashboard";
 import IntroController from "@/components/IntroController";
 import FindingsCarousel from "@/components/FindingsCarousel";
 import Reveal from "@/components/Reveal";
@@ -139,19 +139,34 @@ export default function Home() {
               </span>
             </Link>
           </div>
+        </div>
+      </section>
 
+      {/* Interactive demo */}
+      <section id="demo" className="intro-rest mt-20 scroll-mt-28">
+        <Reveal>
+          <h2 className="text-sm uppercase tracking-widest text-black/50 dark:text-white/50">
+            Interactive demo
+          </h2>
+          <h3 className="mt-4 text-2xl font-semibold tracking-tight">
+            Sales dashboard
+          </h3>
+          <p className="mt-1 italic text-black/60 dark:text-white/60">
+            Filter, switch charts, go 3D and drill down, all on synthetic data
+          </p>
+          <p className="mt-4 max-w-2xl leading-relaxed text-black/70 dark:text-white/70">
+            A dashboard built on dummy data for a fictional electronics
+            retailer. Filter by region, category and period, switch the
+            measure, flip a chart into 3D and drag to rotate it, and click a
+            bar to drill down.
+          </p>
+        </Reveal>
+
+        <div className="mt-8">
+          <SalesDashboard />
         </div>
       </section>
-      <section className="intro-rest mt-20">
-        <h2 className="text-sm uppercase tracking-widest text-black/50 dark:text-white/50">
-          Interactive demo
-        </h2>
-        <div className="mt-4">
-          <Reveal>
-            <DashboardPreview />
-          </Reveal>
-        </div>
-      </section>
+
       <div className="intro-rest mt-20">
         <Reveal>
           <ExploreMore />
