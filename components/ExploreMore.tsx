@@ -5,10 +5,10 @@ import { usePathname } from "next/navigation";
 
 const items = [
   {
-    href: "/demo",
+    href: "/#demo",
     label: "Demo",
     title: "Try the sales dashboard",
-    text: "An interactive dashboard on dummy data. Filter, switch charts and click to drill down.",
+    text: "An interactive dashboard on dummy data. Filter, switch charts, go 3D and click to drill down.",
   },
   {
     href: "/projects",
@@ -37,7 +37,7 @@ export default function ExploreMore({
 }) {
   const pathname = usePathname();
   // Never offer a link to the page the visitor is already on
-  const links = items.filter((item) => item.href !== pathname);
+  const links = items.filter((item) => item.href.split("#")[0] !== pathname);
 
   return (
     <section aria-label="More to explore">
