@@ -10,7 +10,6 @@ import {
   type ReactNode,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Edges, useCursor } from "@react-three/drei";
 import * as THREE from "three";
 import type {
   BarsSpec,
@@ -26,6 +25,32 @@ const DarkContext = createContext(false);
 
 function useDark() {
   return useContext(DarkContext);
+}
+
+// Small stand-ins for two helpers from @react-three/drei. Importing drei pulls
+// its whole module graph into this chunk, which made the 3D code slow to load.
+function useCursor(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    document.body.style.cursor = "pointer";
+    return () => {
+      document.body.style.cursor = "auto";
+    };
+  }, [active]);
+}
+
+// Thin outline on the sharp edges of a shape
+function Outline({ geometry }: { geometry: THREE.BufferGeometry }) {
+  const edges = useMemo(
+    () => new THREE.EdgesGeometry(geometry, 20),
+    [geometry]
+  );
+  useEffect(() => () => edges.dispose(), [edges]);
+  return (
+    <lineSegments geometry={edges}>
+      <lineBasicMaterial color={EDGE} />
+    </lineSegments>
+  );
 }
 
 // Tilt writes the 2D to 3D progress (0 to 1) onto the camera, and every
@@ -444,8 +469,8 @@ function Segment({
       }}
     >
       <meshLambertMaterial color={shade(dimmed ? 0.15 : item.o, dark)} />
-      <Edges threshold={20} color={EDGE} />
-    </mesh>
+      <Outline geometry={geometry} />
+          </mesh>
   );
 }
 
@@ -490,6 +515,8 @@ function Bar({
   useCursor(rowHover);
   const len = Math.max(2, item.n * trackW);
   const H = 18 + item.n * 84;
+    const geometry = useMemo(() => new THREE.BoxGeometry(len, 1, 12), [len]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
   useFrame(({ camera }) => {
     const m = mesh.current;
@@ -511,15 +538,15 @@ function Bar({
       <group position={[x0 + len / 2, 0, 0]}>
         <mesh
           ref={mesh}
+          geometry={geometry}
           onClick={(ev) => {
             ev.stopPropagation();
             if (ev.delta > 5) return;
             onSelect(item.key);
           }}
         >
-          <boxGeometry args={[len, 1, 12]} />
           <meshLambertMaterial color={shade(item.on ? 1 : 0.22, dark)} />
-          <Edges threshold={20} color={EDGE} />
+          <Outline geometry={geometry} />
         </mesh>
       </group>
 
@@ -608,6 +635,8 @@ function Tower({
   const [hover, setHover] = useState(false);
   useCursor(hover);
   const H = 8 + cell.n * 64;
+    const geometry = useMemo(() => new THREE.BoxGeometry(w, 1, d), [w, d]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   const strong = cell.n > 0.5;
   const blackText = dark ? strong : !strong;
 
@@ -632,6 +661,7 @@ function Tower({
 
       <mesh
         ref={mesh}
+        geometry={geometry}
         onClick={(ev) => {
           ev.stopPropagation();
           if (ev.delta > 5) return;
@@ -640,9 +670,8 @@ function Tower({
         onPointerOver={() => setHover(true)}
         onPointerOut={() => setHover(false)}
       >
-        <boxGeometry args={[w, 1, d]} />
         <meshLambertMaterial color={shade(cell.n, dark)} />
-        <Edges threshold={20} color={EDGE} />
+        <Outline geometry={geometry} />
       </mesh>
 
       <group ref={top}>

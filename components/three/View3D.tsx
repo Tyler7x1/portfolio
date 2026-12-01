@@ -13,8 +13,7 @@ import {
 import { useTheme } from "next-themes";
 import type { Dim } from "@/components/Dimension";
 import type { SceneSpec } from "@/components/three/types";
-import { loadStage, preload3D } from "@/components/three/preload";
-
+import { loadStage, preload3DWhenIdle } from "@/components/three/preload";
 const Stage3D = lazy(loadStage);
 
 // If WebGL is missing, or the 3D code fails to load, show the 2D chart
@@ -60,26 +59,11 @@ export default function View3D({
   const [settled, setSettled] = useState(!on); // camera is back to flat
   const [failed, setFailed] = useState(false); // 3D unavailable
   const [prevOn, setPrevOn] = useState(on);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const flatRef = useRef<HTMLDivElement>(null);
+   const flatRef = useRef<HTMLDivElement>(null);
 
-  // Start downloading the 3D code shortly before the chart scrolls into view,
-  // so the first click on "3D" doesn't have to wait for it.
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          preload3D();
-          io.disconnect();
-        }
-      },
-      { rootMargin: "400px" }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  // Fetch the 3D code in the background as soon as the browser is idle, so
+  // the first click on "3D" doesn't have to wait for the download.
+  useEffect(() => preload3DWhenIdle(), []);
 
   // React's documented way to adjust state when a prop changes
   if (on !== prevOn) {
@@ -94,7 +78,6 @@ export default function View3D({
 
   return (
     <div
-      ref={rootRef}
       className={`relative transition-[min-height] duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${className}`}
       style={{ minHeight: on && !failed ? minHeight3d : 0 }}
     >
