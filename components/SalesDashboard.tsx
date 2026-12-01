@@ -1,6 +1,10 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import View3D from "@/components/three/View3D";
+import { DimToggle, type Dim } from "@/components/Dimension";
+import Reveal from "@/components/Reveal";
+import { AnimatedNumber, Play } from "@/components/anim";
 import {
   CATEGORIES,
   DATA,
@@ -100,7 +104,7 @@ function Segmented<T extends string | number>({
               type="button"
               aria-pressed={on}
               onClick={() => onChange(o.value)}
-              className={`rounded-full border px-3 py-1 text-xs transition ${
+              className={`rounded-full border px-3 py-1 text-xs transition active:scale-95 ${
                 on
                   ? "border-black bg-black text-white dark:border-white dark:bg-white dark:text-black"
                   : "border-black/20 hover:border-black dark:border-white/30 dark:hover:border-white"
@@ -117,25 +121,46 @@ function Segmented<T extends string | number>({
 
 function Kpi({
   label,
-  value,
+  amount,
+  format,
   delta,
 }: {
   label: string;
-  value: string;
+  amount: number;
+  format: (n: number) => string;
   delta: number | null;
 }) {
   return (
-    <div className="rounded-xl border border-black/15 p-4 dark:border-white/20">
+    <div className="h-full rounded-xl border border-black/15 p-4 dark:border-white/20">
       <p className="text-xs uppercase tracking-widest text-black/50 dark:text-white/50">
         {label}
       </p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
+        <AnimatedNumber value={amount} format={format} />
+      </p>
       <p className="mt-1 text-xs text-black/50 dark:text-white/50">
         {delta === null
           ? "No previous period"
           : `${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta * 100).toFixed(1)}% vs previous period`}
       </p>
     </div>
+  );
+}
+
+// A dashboard card that fades in on scroll and starts its charts' animations
+function Card({
+  children,
+  delay = 0,
+}: {
+  children: ReactNode;
+  delay?: number;
+}) {
+  return (
+    <Reveal delay={delay}>
+      <Play className="rounded-2xl border border-black/15 p-6 dark:border-white/20">
+        {children}
+      </Play>
+    </Reveal>
   );
 }
 
@@ -155,6 +180,8 @@ function TrendChart({
   type: TrendType;
 }) {
   const [hover, setHover] = useState<number | null>(null);
+  // Changes whenever the data does, so the chart redraws itself
+  const sig = `${type}|${current.join(",")}|${previous.join(",")}`;
 
   const W = 640;
   const H = 240;
@@ -244,7 +271,7 @@ function TrendChart({
         )}
 
         {type !== "columns" && (
-          <>
+          <g key={sig}>
             <line
               x1={x(i)}
               x2={x(i)}
@@ -259,6 +286,8 @@ function TrendChart({
                 d={`${line(current)} L${x(n - 1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z`}
                 fill="currentColor"
                 fillOpacity={0.08}
+                className="a-fade"
+                style={{ "--d": "0.7s" } as React.CSSProperties}
               />
             )}
 
@@ -269,12 +298,16 @@ function TrendChart({
               strokeOpacity={0.45}
               strokeWidth={1.5}
               strokeDasharray="4 4"
+              className="a-fade"
+              style={{ "--d": "0.5s" } as React.CSSProperties}
             />
             <path
               d={line(current)}
               fill="none"
               stroke="currentColor"
               strokeWidth={2}
+              pathLength={1}
+              className="a-draw"
             />
 
             {current.map((v, k) => (
@@ -284,35 +317,48 @@ function TrendChart({
                 cy={y(v)}
                 r={k === i ? 5 : 3}
                 fill="currentColor"
+                className="a-pop"
+                style={
+                  { "--i": k, "--d": "0.6s" } as React.CSSProperties
+                }
               />
             ))}
-          </>
+          </g>
         )}
 
-        {type === "columns" &&
-          current.map((v, k) => (
-            <g key={k}>
-              <rect
-                x={x(k) - bw / 2}
-                y={y(v)}
-                width={bw}
-                height={Math.max(y(0) - y(v), 0)}
-                rx={2}
-                fill="currentColor"
-                fillOpacity={k === i ? 1 : 0.55}
-              />
-              <line
-                x1={x(k) - bw / 2 - 4}
-                x2={x(k) + bw / 2 + 4}
-                y1={y(previous[k])}
-                y2={y(previous[k])}
-                stroke="currentColor"
-                strokeWidth={2}
-                strokeDasharray="3 2"
-                strokeOpacity={0.7}
-              />
-            </g>
-          ))}
+        {type === "columns" && (
+          <g key={sig}>
+            {current.map((v, k) => (
+              <g key={k}>
+                <rect
+                  x={x(k) - bw / 2}
+                  y={y(v)}
+                  width={bw}
+                  height={Math.max(y(0) - y(v), 0)}
+                  rx={2}
+                  fill="currentColor"
+                  fillOpacity={k === i ? 1 : 0.55}
+                  className="a-grow"
+                  style={{ "--i": k } as React.CSSProperties}
+                />
+                <line
+                  x1={x(k) - bw / 2 - 4}
+                  x2={x(k) + bw / 2 + 4}
+                  y1={y(previous[k])}
+                  y2={y(previous[k])}
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeDasharray="3 2"
+                  strokeOpacity={0.7}
+                  className="a-fade"
+                  style={
+                    { "--i": k, "--d": "0.6s" } as React.CSSProperties
+                  }
+                />
+              </g>
+            ))}
+          </g>
+        )}
 
         {current.map((_, k) => (
           <rect
@@ -347,11 +393,13 @@ function DonutChart({
   selected,
   metric,
   onSelect,
+  dim,
 }: {
   slices: { key: string; value: number }[];
   selected: string;
   metric: Metric;
   onSelect: (key: string) => void;
+  dim: Dim;
 }) {
   const total = slices.reduce((a, s) => a + s.value, 0) || 1;
   const R = 70;
@@ -375,60 +423,81 @@ function DonutChart({
       ? total
       : (slices.find((s) => s.key === selected)?.value ?? 0);
 
+  const top = Math.max(...slices.map((s) => s.value), 1);
+
   return (
     <div className="flex flex-col items-center gap-6 sm:flex-row">
-      <svg
-        viewBox="0 0 200 200"
-        className="h-48 w-48 shrink-0"
-        role="img"
-        aria-label="Donut chart showing each share of the total"
-      >
-        <g transform="rotate(-90 100 100)">
-          {slices.map((s, idx) => {
-            const drawn = Math.max(lens[idx] - 2, 0);
-            return (
-              <circle
-                key={s.key}
-                cx={100}
-                cy={100}
-                r={R}
-                fill="none"
-                stroke="currentColor"
-                strokeOpacity={opacityOf(s.key, idx)}
-                strokeWidth={28}
-                strokeDasharray={`${drawn} ${C - drawn}`}
-                strokeDashoffset={-offsets[idx]}
-                className="cursor-pointer transition-all duration-500"
-                onClick={() => onSelect(s.key)}
-              />
-            );
-          })}
-        </g>
-        <text
-          x={100}
-          y={96}
-          textAnchor="middle"
-          fontSize="11"
-          fill="currentColor"
-          fillOpacity={0.5}
+      <div className="relative h-48 w-48 shrink-0">
+        <View3D
+          dim={dim}
+          className="h-full w-full"
+          spec={{
+            kind: "donut",
+            rOuter: R + 14,
+            rInner: R - 14,
+            track: false,
+            activeKey: null,
+            onSelect,
+            items: slices.map((s, idx) => ({
+              key: s.key,
+              start: offsets[idx] / C,
+              len: Math.max(lens[idx] - 2, 0) / C,
+              o: opacityOf(s.key, idx),
+              h: s.value / top,
+            })),
+          }}
         >
-          {selected === "All" ? "Total" : selected}
-        </text>
-        <text
-          x={100}
-          y={118}
-          textAnchor="middle"
-          fontSize="17"
-          fontWeight="600"
-          fill="currentColor"
-        >
-          {formatMetric(metric, centre)}
-        </text>
-      </svg>
+          <svg
+            viewBox="0 0 200 200"
+            className="h-48 w-48"
+            role="img"
+            aria-label="Donut chart showing each share of the total"
+          >
+            <g transform="rotate(-90 100 100)">
+              {slices.map((s, idx) => {
+                const drawn = Math.max(lens[idx] - 2, 0);
+                return (
+                  <circle
+                    key={s.key}
+                    cx={100}
+                    cy={100}
+                    r={R}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeOpacity={opacityOf(s.key, idx)}
+                    strokeWidth={28}
+                    strokeDasharray={`${drawn} ${C - drawn}`}
+                    strokeDashoffset={-offsets[idx]}
+                    className="a-sweep cursor-pointer transition-all duration-500"
+                    style={{ "--i": idx } as React.CSSProperties}
+                    onClick={() => onSelect(s.key)}
+                  />
+                );
+              })}
+            </g>
+          </svg>
+        </View3D>
+
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="text-[10.5px] leading-none text-black/50 dark:text-white/50">
+            {selected === "All" ? "Total" : selected}
+          </span>
+          <span className="mt-1.5 text-base font-semibold leading-none tabular-nums">
+            <AnimatedNumber
+              value={centre}
+              format={(n) => formatMetric(metric, n)}
+            />
+          </span>
+        </div>
+      </div>
 
       <ul className="w-full space-y-1">
         {slices.map((s, idx) => (
-          <li key={s.key}>
+          <li
+            key={s.key}
+            className="a-rise"
+            style={{ "--i": idx, "--d": "0.3s" } as React.CSSProperties}
+          >
             <button
               type="button"
               onClick={() => onSelect(s.key)}
@@ -460,73 +529,103 @@ function Heatmap({
   region,
   category,
   onPick,
+  dim,
 }: {
   cells: Record<string, number>;
   metric: Metric;
   region: Region | "All";
   category: Category | "All";
   onPick: (r: Region, c: Category) => void;
+  dim: Dim;
 }) {
   const max = Math.max(...Object.values(cells), 1);
 
   return (
     <div>
-      <div className="grid grid-cols-[5.5rem_repeat(4,minmax(0,1fr))] gap-1.5 text-xs">
-        <span />
-        {REGIONS.map((r) => (
-          <span
-            key={r}
-            className="pb-1 text-center text-[10px] text-black/50 sm:text-xs dark:text-white/50"
-          >
-            {r}
-          </span>
-        ))}
-
-        {CATEGORIES.map((c) => (
-          <Fragment key={c}>
-            <span
-              title={c}
-              className="flex items-center truncate text-black/50 dark:text-white/50"
-            >
-              {c}
-            </span>
-            {REGIONS.map((r) => {
+      <View3D
+        dim={dim}
+        minHeight3d={470}
+        spec={{
+          kind: "heat",
+          regions: [...REGIONS],
+          categories: [...CATEGORIES],
+          cells: CATEGORIES.flatMap((c) =>
+            REGIONS.map((r) => {
               const v = cells[`${r}|${c}`] ?? 0;
-              const alpha = 0.08 + 0.82 * (v / max);
-              const strong = alpha > 0.5;
-              const on = region === r && category === c;
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => onPick(r, c)}
-                  aria-pressed={on}
-                  aria-label={`${r}, ${c}: ${formatMetric(metric, v)}`}
-                  className={`relative flex h-11 items-center justify-center overflow-hidden rounded-lg border text-[11px] transition sm:text-xs ${
-                    on
-                      ? "border-black ring-2 ring-black dark:border-white dark:ring-white"
-                      : "border-black/15 hover:border-black dark:border-white/20 dark:hover:border-white"
-                  }`}
-                >
-                  <span
-                    className="absolute inset-0 bg-black dark:bg-white"
-                    style={{ opacity: alpha }}
-                  />
-                  <span
-                    className={`relative font-mono ${
-                      strong
-                        ? "text-white dark:text-black"
-                        : "text-black dark:text-white"
+              return {
+                r,
+                c,
+                n: 0.08 + 0.82 * (v / max),
+                text: formatMetric(metric, v),
+                on: region === r && category === c,
+              };
+            })
+          ),
+          onPick: (r, c) => onPick(r as Region, c as Category),
+        }}
+      >
+        <div className="grid grid-cols-[5.5rem_repeat(4,minmax(0,1fr))] gap-1.5 text-xs">
+          <span />
+          {REGIONS.map((r) => (
+            <span
+              key={r}
+              className="pb-1 text-center text-[10px] text-black/50 sm:text-xs dark:text-white/50"
+            >
+              {r}
+            </span>
+          ))}
+
+          {CATEGORIES.map((c, ci) => (
+            <Fragment key={c}>
+              <span
+                title={c}
+                className="flex items-center truncate text-black/50 dark:text-white/50"
+              >
+                {c}
+              </span>
+              {REGIONS.map((r, ri) => {
+                const v = cells[`${r}|${c}`] ?? 0;
+                const alpha = 0.08 + 0.82 * (v / max);
+                const strong = alpha > 0.5;
+                const on = region === r && category === c;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => onPick(r, c)}
+                    aria-pressed={on}
+                    aria-label={`${r}, ${c}: ${formatMetric(metric, v)}`}
+                    className={`relative flex h-11 items-center justify-center overflow-hidden rounded-lg border text-[11px] transition sm:text-xs ${
+                      on
+                        ? "border-black ring-2 ring-black dark:border-white dark:ring-white"
+                        : "border-black/15 hover:border-black dark:border-white/20 dark:hover:border-white"
                     }`}
                   >
-                    {formatMetric(metric, v)}
-                  </span>
-                </button>
-              );
-            })}
-          </Fragment>
-        ))}
-      </div>
+                    <span
+                      className="a-pop absolute inset-0 bg-black transition-opacity duration-500 dark:bg-white"
+                      style={
+                        {
+                          opacity: alpha,
+                          "--i": ci * REGIONS.length + ri,
+                        } as React.CSSProperties
+                      }
+                    />
+                    <span
+                      className={`relative font-mono ${
+                        strong
+                          ? "text-white dark:text-black"
+                          : "text-black dark:text-white"
+                      }`}
+                    >
+                      {formatMetric(metric, v)}
+                    </span>
+                  </button>
+                );
+              })}
+            </Fragment>
+          ))}
+        </div>
+      </View3D>
 
       <div className="mt-4 flex items-center gap-2 text-xs text-black/50 dark:text-white/50">
         <span>Low</span>
@@ -551,7 +650,8 @@ export default function SalesDashboard() {
   const [breakdown, setBreakdown] = useState<"category" | "region">("category");
   const [trendType, setTrendType] = useState<TrendType>("line");
   const [view, setView] = useState<View>("bars");
-
+  const [chartDim, setChartDim] = useState<Dim>("2d"); // bars and donut
+  const [heatDim, setHeatDim] = useState<Dim>("2d"); // heatmap
   const filtersActive = region !== "All" || category !== "All";
 
   // Monthly totals for the current region and category filters
@@ -660,7 +760,7 @@ export default function SalesDashboard() {
   return (
     <div className="space-y-6">
       {/* Controls */}
-      <div className="rounded-2xl border border-black/15 p-6 dark:border-white/20">
+      <Card>
         <div className="grid gap-5 sm:grid-cols-2">
           <Segmented
             label="Period"
@@ -707,34 +807,46 @@ export default function SalesDashboard() {
             </button>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Kpi
-          label="Revenue"
-          value={formatCurrency(cur.revenue)}
-          delta={change(cur.revenue, prev.revenue)}
-        />
-        <Kpi
-          label="Orders"
-          value={formatCount(cur.orders)}
-          delta={change(cur.orders, prev.orders)}
-        />
-        <Kpi
-          label="Units sold"
-          value={formatCount(cur.units)}
-          delta={change(cur.units, prev.units)}
-        />
-        <Kpi
-          label="Avg order value"
-          value={formatCurrency(curAov)}
-          delta={change(curAov, prevAov)}
-        />
+        <Reveal delay={0} className="h-full">
+          <Kpi
+            label="Revenue"
+            amount={cur.revenue}
+            format={formatCurrency}
+            delta={change(cur.revenue, prev.revenue)}
+          />
+        </Reveal>
+        <Reveal delay={80} className="h-full">
+          <Kpi
+            label="Orders"
+            amount={cur.orders}
+            format={formatCount}
+            delta={change(cur.orders, prev.orders)}
+          />
+        </Reveal>
+        <Reveal delay={160} className="h-full">
+          <Kpi
+            label="Units sold"
+            amount={cur.units}
+            format={formatCount}
+            delta={change(cur.units, prev.units)}
+          />
+        </Reveal>
+        <Reveal delay={240} className="h-full">
+          <Kpi
+            label="Avg order value"
+            amount={curAov}
+            format={formatCurrency}
+            delta={change(curAov, prevAov)}
+          />
+        </Reveal>
       </div>
 
       {/* Trend */}
-      <div className="rounded-2xl border border-black/15 p-6 dark:border-white/20">
+      <Card>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h3 className="text-xs font-medium uppercase tracking-widest text-black/50 dark:text-white/50">
             Monthly {metricLabel[metric].toLowerCase()}
@@ -762,10 +874,10 @@ export default function SalesDashboard() {
             type={trendType}
           />
         </div>
-      </div>
+      </Card>
 
       {/* Breakdown */}
-      <div className="rounded-2xl border border-black/15 p-6 dark:border-white/20">
+      <Card>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <h3 className="text-xs font-medium uppercase tracking-widest text-black/50 dark:text-white/50">
             {metricLabel[metric]} {breakdown === "category" ? "by category" : "by region"}
@@ -783,43 +895,78 @@ export default function SalesDashboard() {
               value={view}
               onChange={setView}
             />
+            <div>
+              <p className="text-xs uppercase tracking-widest text-black/50 dark:text-white/50">
+                Dimension
+              </p>
+              <div className="mt-2">
+                <DimToggle value={chartDim} onChange={setChartDim} />
+              </div>
+            </div>
           </div>
         </div>
 
         {view === "bars" ? (
-        <ul className="mt-6 space-y-2">
-          {bars.map((b) => {
-            const on = selected === "All" || selected === b.key;
-            return (
-              <li key={b.key}>
-                <button
-                  type="button"
-                  onClick={() => toggle(b.key)}
-                  aria-pressed={selected === b.key}
-                  className="group grid w-full grid-cols-[6rem_1fr_6.5rem] items-center gap-3 py-1 text-left text-sm"
-                >
-                  <span>{b.key}</span>
-                  <span className="h-3 rounded-full bg-black/5 dark:bg-white/10">
-                    <span
-                      className={`block h-3 rounded-full transition-all duration-500 ${
-                        on
-                          ? "bg-black dark:bg-white"
-                          : "bg-black/20 group-hover:bg-black/50 dark:bg-white/25 dark:group-hover:bg-white/50"
-                      }`}
-                      style={{ width: `${(b.value / barMax) * 100}%` }}
-                    />
-                  </span>
-                  <span className="text-right font-mono text-xs">
-                    {formatMetric(metric, b.value)}{" "}
-                    <span className="text-black/40 dark:text-white/40">
-                      {Math.round((b.value / barTotal) * 100)}%
-                    </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+          <View3D
+            dim={chartDim}
+            className="mt-6"
+            minHeight3d={240 + bars.length * 18}
+            spec={{
+              kind: "bars",
+              onSelect: toggle,
+              items: bars.map((b) => ({
+                key: b.key,
+                n: b.value / barMax,
+                on: selected === "All" || selected === b.key,
+                valueLabel: `${formatMetric(metric, b.value)} ${Math.round(
+                  (b.value / barTotal) * 100
+                )}%`,
+              })),
+            }}
+          >
+            <ul className="space-y-2">
+              {bars.map((b, idx) => {
+                const on = selected === "All" || selected === b.key;
+                return (
+                  <li
+                    key={b.key}
+                    className="a-rise"
+                    style={{ "--i": idx } as React.CSSProperties}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggle(b.key)}
+                      aria-pressed={selected === b.key}
+                      className="group grid w-full grid-cols-[6rem_1fr_6.5rem] items-center gap-3 py-1 text-left text-sm"
+                    >
+                      <span>{b.key}</span>
+                      <span className="h-3 rounded-full bg-black/5 dark:bg-white/10">
+                        <span
+                          className={`a-bar block h-3 rounded-full transition-all duration-500 ${
+                            on
+                              ? "bg-black dark:bg-white"
+                              : "bg-black/20 group-hover:bg-black/50 dark:bg-white/25 dark:group-hover:bg-white/50"
+                          }`}
+                          style={
+                            {
+                              width: `${(b.value / barMax) * 100}%`,
+                              "--i": idx,
+                            } as React.CSSProperties
+                          }
+                        />
+                      </span>
+                      <span className="text-right font-mono text-xs">
+                        {formatMetric(metric, b.value)}{" "}
+                        <span className="text-black/40 dark:text-white/40">
+                          {Math.round((b.value / barTotal) * 100)}%
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </View3D>
         ) : (
           <div className="mt-6">
             <DonutChart
@@ -827,6 +974,7 @@ export default function SalesDashboard() {
               selected={selected}
               metric={metric}
               onSelect={toggle}
+              dim={chartDim}
             />
           </div>
         )}
@@ -835,13 +983,16 @@ export default function SalesDashboard() {
           Click a bar or slice to filter the whole dashboard. Click it again to
           clear.
         </p>
-      </div>
+      </Card>
 
       {/* Heatmap */}
-      <div className="rounded-2xl border border-black/15 p-6 dark:border-white/20">
-        <h3 className="text-xs font-medium uppercase tracking-widest text-black/50 dark:text-white/50">
-          {metricLabel[metric]} by region and category
-        </h3>
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h3 className="text-xs font-medium uppercase tracking-widest text-black/50 dark:text-white/50">
+            {metricLabel[metric]} by region and category
+          </h3>
+          <DimToggle value={heatDim} onChange={setHeatDim} />
+        </div>
         <div className="mt-6">
           <Heatmap
             cells={cells}
@@ -849,13 +1000,14 @@ export default function SalesDashboard() {
             region={region}
             category={category}
             onPick={pickCell}
+            dim={heatDim}
           />
         </div>
         <p className="mt-4 text-xs text-black/50 dark:text-white/50">
           Darker cells mean higher values. Click a cell to filter by that region
           and category.
         </p>
-      </div>
+      </Card>
 
       <p className="text-sm italic text-black/50 dark:text-white/50">
         All data on this page is synthetic.
